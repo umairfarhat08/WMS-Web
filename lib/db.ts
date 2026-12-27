@@ -15,6 +15,7 @@ export function explain(error: { message?: string } | null) {
   if (/products_name_key|duplicate key value/i.test(message) && /name/i.test(message)) return "That product name is already used.";
   if (/one_open_request/i.test(message)) return "There is already an open request of this type for that entry.";
   if (/row-level security/i.test(message)) return "You cannot make that change.";
+  if (/this product is not available/i.test(message)) return "This product is hidden and cannot be used in a new entry.";
   return message || "Could not save. Try again.";
 }
 
@@ -122,11 +123,12 @@ export async function loadData(supabase: SupabaseClient, role: Role) {
 }
 
 async function productsOf(supabase: SupabaseClient): Promise<Product[]> {
-  const { data, error } = await supabase.from("products").select("id,name,sku,opening_factory,opening_store").order("name");
+  const { data, error } = await supabase.from("products").select("id,name,sku,opening_factory,opening_store,active").order("name");
   if (error) throw new Error(explain(error));
   return (data ?? []).map(row => ({
     id: text(row.id), name: text(row.name), sku: text(row.sku),
     factory: num(row.opening_factory), store: num(row.opening_store),
+    active: row.active !== false,
   }));
 }
 
@@ -253,10 +255,17 @@ export async function addProduct(supabase: SupabaseClient, values: Values) {
   return error ? explain(error) : null;
 }
 
+export async function setProductActive(supabase: SupabaseClient, id: string, active: boolean) {
+  const { data, error } = await supabase.from("products").update({ active }).eq("id", id).select("id");
+  if (error) return explain(error);
+  return data?.length ? null : "That product is already gone.";
+}
+
 export async function removeProduct(supabase: SupabaseClient, id: string) {
-  const { error } = await supabase.from("products").delete().eq("id", id);
-  if (error && /foreign key|violates foreign key constraint/i.test(error.message ?? "")) {
-    return "This product cannot be removed because it is used in sales, production, or deliveries.";
+  const { error, count } = await supabase.from("products").delete({ count: "exact" }).eq("id", id);
+  if (!error) return count === 0 ? "That product is already gone." : null;
+  if (/foreign key|violates foreign key constraint/i.test(error.message ?? "")) {
+    return setProductActive(supabase, id, false);
   }
-  return error ? explain(error) : null;
+  return explain(error);
 }

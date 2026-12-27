@@ -1,7 +1,7 @@
 "use client";
 import { createContext, useContext, useEffect, useState } from "react";
 import { createClient } from "@/lib/supabase/client";
-import { addProduct, createRequest, decideRequest, deleteRow, loadData, removeProduct, saveProduct, saveRow, saveUser, setUserActive, removeUser } from "@/lib/db";
+import { addProduct, createRequest, decideRequest, deleteRow, loadData, removeProduct, saveProduct, saveRow, saveUser, setProductActive, setUserActive, removeUser } from "@/lib/db";
 import type { AuditEntry, ChangeRequest, Product, RawBalance, Role, Row, StockRow, Table, User } from "./data";
 
 type Store = {
@@ -20,6 +20,7 @@ type Store = {
   history: AuditEntry[];
   nameOf: (id: string | number) => string;
   productOptions: { value: string; label: string }[];
+  productChoices: (currentId?: string) => { value: string; label: string }[];
   reload: () => Promise<void>;
   saveEntry: (table: Table, values: Record<string, string | number>, id?: string) => Promise<string | null>;
   removeEntry: (table: Table, id: string) => Promise<string | null>;
@@ -29,6 +30,7 @@ type Store = {
   updateProduct: (id: string, values: Record<string, string | number>) => Promise<string | null>;
   addProduct: (values: Record<string, string | number>) => Promise<string | null>;
   deleteProduct: (id: string) => Promise<string | null>;
+  toggleProduct: (id: string, active: boolean) => Promise<string | null>;
   requestChange: (table: Table, rowId: string, kind: "edit" | "delete", reason: string) => Promise<string | null>;
   decideRequest: (id: string, status: "approved" | "rejected") => Promise<string | null>;
 };
@@ -74,7 +76,10 @@ export function StoreProvider({ children, role }: { children: React.ReactNode; r
   useEffect(() => { void reload(); }, [role]);
 
   const nameOf = (id: string | number) => products.find(p => p.id === id)?.name ?? String(id);
-  const productOptions = products.map(p => ({ value: p.id, label: p.name }));
+  const productChoices = (currentId?: string) => products
+    .filter(p => p.active || p.id === currentId)
+    .map(p => ({ value: p.id, label: p.active ? p.name : `${p.name} (hidden)` }));
+  const productOptions = productChoices();
 
   async function after(error: Promise<string | null>) {
     const message = await error;
@@ -84,7 +89,7 @@ export function StoreProvider({ children, role }: { children: React.ReactNode; r
 
   const value: Store = {
     role, loading, loadError, products, stock, raw, sales, production, materials, moves, users, requests, history,
-    nameOf, productOptions, reload,
+    nameOf, productOptions, productChoices, reload,
     saveEntry: (table, values, id) => after(saveRow(createClient(), table, values, id, role !== "employee")),
     removeEntry: (table, id) => after(deleteRow(createClient(), table, id)),
     addUser: values => after(saveUser(createClient(), values)),
@@ -93,6 +98,7 @@ export function StoreProvider({ children, role }: { children: React.ReactNode; r
     updateProduct: (id, values) => after(saveProduct(createClient(), id, values)),
     addProduct: values => after(addProduct(createClient(), values)),
     deleteProduct: id => after(removeProduct(createClient(), id)),
+    toggleProduct: (id, active) => after(setProductActive(createClient(), id, active)),
     requestChange: (table, rowId, kind, reason) => after(createRequest(createClient(), table, rowId, kind, reason)),
     decideRequest: (id, status) => after(decideRequest(createClient(), id, status)),
   };
