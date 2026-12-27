@@ -159,6 +159,24 @@ begin
 end $$;
 create trigger stamp_decision before update on change_requests for each row execute function app.stamp_decision();
 
+-- New entries may use only active products. Existing rows can keep a hidden product.
+create function app.keep_active_product() returns trigger
+language plpgsql security definer set search_path = '' as $$
+begin
+  if tg_op = 'INSERT' or new.product_id is distinct from old.product_id then
+    if not exists (select 1 from public.products where id = new.product_id and active) then
+      raise exception 'This product is not available';
+    end if;
+  end if;
+  return new;
+end $$;
+create trigger keep_active_product before insert or update on public.sales
+  for each row execute function app.keep_active_product();
+create trigger keep_active_product before insert or update on public.production
+  for each row execute function app.keep_active_product();
+create trigger keep_active_product before insert or update on public.movements
+  for each row execute function app.keep_active_product();
+
 -- Stock totals (internal)
 create function app.stock() returns table (product_id uuid, name text, sku text, factory bigint, store bigint)
 language sql volatile security definer set search_path = '' as $$
@@ -224,6 +242,7 @@ create function public.my_role() returns app_role language sql stable security d
 $$;
 
 revoke execute on all functions in schema app from public;
+revoke execute on function app.keep_active_product() from public, anon, authenticated;
 revoke execute on function public.stock_summary(), public.raw_balance(), public.my_role() from public, anon;
 grant usage on schema app to authenticated;
 grant execute on function app.role(), app.has_role(app_role[]), app.approved(text,uuid), app.may_request(text,text,uuid) to authenticated;

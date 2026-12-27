@@ -72,7 +72,7 @@ TAKMAYA 60 GRAM YELLOW, NABMAYA 85 GRAM GREEN, NANMAYA 50 GRAM RED, NANMAYA 250 
 
 SKUs and real opening stock are not decided yet: make them editable by Super Admin.
 Super Admin can add a new product with a name, optional SKU, and opening factory and store stock.
-Super Admin can remove a product. Removal is blocked if the product is used in sales, production, or deliveries.
+Super Admin can remove a product. If the product is unused, it is deleted. If it is used in sales, production, or deliveries, it is hidden from new entries and the old records stay. Super Admin can show a hidden product again.
 Admin can view products. Other roles cannot open the Products page.
 
 ## Database and security: use schema.sql

@@ -1,5 +1,5 @@
 export type Role = "super_admin" | "admin" | "sale_manager" | "factory_manager" | "employee";
-export type Product = { id: string; name: string; sku: string; factory: number; store: number };
+export type Product = { id: string; name: string; sku: string; factory: number; store: number; active: boolean };
 export type StockRow = { id: string; name: string; sku: string; factory: number; store: number; total: number };
 export type RawBalance = { khamira: number; plastic: number; rcarton: number };
 export type Row = { id: string } & Record<string, string | number>;

@@ -7,7 +7,7 @@ import { wholeOpening } from "@/lib/forms";
 import type { Product } from "@/lib/data";
 
 export default function Products() {
-  const { products, loading, role, updateProduct, addProduct, deleteProduct } = useStore();
+  const { products, loading, role, updateProduct, addProduct, deleteProduct, toggleProduct } = useStore();
   const [editing, setEditing] = useState<Product | null>(null);
   const [adding, setAdding] = useState(false);
   const openingFields = [
@@ -22,19 +22,21 @@ export default function Products() {
         <h1 className="text-2xl font-semibold">Products</h1>
         {role === "super_admin" && <button className="btn" onClick={() => setAdding(true)}>Add product</button>}
       </div>
-      <p className="mb-3 text-sm text-slate-500">Set SKU and opening stock before daily use. Current stock is on the Stock page.</p>
+      <p className="mb-3 text-sm text-slate-500">Set SKU and opening stock before daily use. Current stock is on the Stock page. A used product is hidden from new entries instead of being deleted.</p>
       <DataTable rows={products}
         columns={[
           { key: "name", label: "Product" },
           { key: "sku", label: "SKU" },
           { key: "factory", label: "Opening factory (ctn)" },
           { key: "store", label: "Opening store (ctn)" },
+          { key: "active", label: "Active", format: v => v ? "Yes" : "No" },
         ]}
         actions={role === "super_admin" ? p => (
           <div className="flex gap-3">
             <button className="text-blue-700" onClick={() => setEditing(p)}>Edit</button>
+            {!p.active && <button className="text-blue-700" onClick={async () => { const error = await toggleProduct(p.id, true); if (error) alert(error); }}>Show</button>}
             <button className="text-red-600" onClick={async () => {
-              if (!confirm(`Remove ${p.name}?`)) return;
+              if (!confirm(`Remove ${p.name}? If it is used in sales, production, or deliveries, it will be hidden from new entries and the old records will stay.`)) return;
               const error = await deleteProduct(p.id);
               if (error) alert(error);
             }}>Remove</button>

@@ -14,13 +14,14 @@ export default function Records({ table, title, columns, fields, validate, initi
   totals?: { key: string; label: string; unit: string }[];
 }) {
   const store = useStore();
-  const { role, loading, saveEntry, removeEntry, requests, requestChange } = store;
+  const { role, loading, saveEntry, removeEntry, requests, requestChange, productChoices } = store;
   const [open, setOpen] = useState<Row | "new" | null>(null);
   const [asking, setAsking] = useState<{ row: Row; kind: "edit" | "delete" } | null>(null);
   const [detail, setDetail] = useState<Row | null>(null);
   const [range, setRange] = useState({ preset: "all", from: "", to: "" });
   const [visible, setVisible] = useState<Row[]>([]);
   const editing = open && open !== "new" ? open : null;
+  const formFields = fields.map(field => field.key === "product" ? { ...field, options: productChoices(editing ? String(editing.product) : undefined) } : field);
   const text = (r: Row, c: Column) => c.format ? c.format(r[c.key], r) : String(r[c.key] ?? "");
   const source = store[table];
   const showMoney = table === "sales" && canSeeSalesMoney(role);
@@ -90,7 +91,7 @@ export default function Records({ table, title, columns, fields, validate, initi
         </div>
       )}
       {open && (
-        <Modal title={editing ? "Edit entry" : "New entry"} fields={fields}
+        <Modal title={editing ? "Edit entry" : "New entry"} fields={formFields}
           initial={editing ?? { date: ymd(), ...initial }}
           validate={validate}
           onClose={() => setOpen(null)}
