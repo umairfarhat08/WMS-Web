@@ -1,0 +1,103 @@
+"use client";
+import { createContext, useContext, useEffect, useState } from "react";
+import { createClient } from "@/lib/supabase/client";
+import { addProduct, createRequest, decideRequest, deleteRow, loadData, removeProduct, saveProduct, saveRow, saveUser, setUserActive, removeUser } from "@/lib/db";
+import type { AuditEntry, ChangeRequest, Product, RawBalance, Role, Row, StockRow, Table, User } from "./data";
+
+type Store = {
+  role: Role;
+  loading: boolean;
+  loadError: string;
+  products: Product[];
+  stock: StockRow[];
+  raw: RawBalance;
+  sales: Row[];
+  production: Row[];
+  materials: Row[];
+  moves: Row[];
+  users: User[];
+  requests: ChangeRequest[];
+  history: AuditEntry[];
+  nameOf: (id: string | number) => string;
+  productOptions: { value: string; label: string }[];
+  reload: () => Promise<void>;
+  saveEntry: (table: Table, values: Record<string, string | number>, id?: string) => Promise<string | null>;
+  removeEntry: (table: Table, id: string) => Promise<string | null>;
+  addUser: (values: Record<string, string | number>) => Promise<string | null>;
+  toggleUser: (id: string, active: boolean) => Promise<string | null>;
+  deleteUser: (id: string) => Promise<string | null>;
+  updateProduct: (id: string, values: Record<string, string | number>) => Promise<string | null>;
+  addProduct: (values: Record<string, string | number>) => Promise<string | null>;
+  deleteProduct: (id: string) => Promise<string | null>;
+  requestChange: (table: Table, rowId: string, kind: "edit" | "delete", reason: string) => Promise<string | null>;
+  decideRequest: (id: string, status: "approved" | "rejected") => Promise<string | null>;
+};
+
+const emptyRaw: RawBalance = { khamira: 0, plastic: 0, rcarton: 0 };
+const Ctx = createContext<Store>(null!);
+export const useStore = () => useContext(Ctx);
+
+export function StoreProvider({ children, role }: { children: React.ReactNode; role: Role }) {
+  const [loading, setLoading] = useState(true);
+  const [loadError, setLoadError] = useState("");
+  const [products, setProducts] = useState<Product[]>([]);
+  const [stock, setStock] = useState<StockRow[]>([]);
+  const [raw, setRaw] = useState<RawBalance>(emptyRaw);
+  const [sales, setSales] = useState<Row[]>([]);
+  const [production, setProduction] = useState<Row[]>([]);
+  const [materials, setMaterials] = useState<Row[]>([]);
+  const [moves, setMoves] = useState<Row[]>([]);
+  const [users, setUsers] = useState<User[]>([]);
+  const [requests, setRequests] = useState<ChangeRequest[]>([]);
+  const [history, setHistory] = useState<AuditEntry[]>([]);
+
+  async function reload() {
+    try {
+      const data = await loadData(createClient(), role);
+      setProducts(data.products);
+      setStock(data.stock);
+      setRaw(data.raw);
+      setSales(data.sales);
+      setProduction(data.production);
+      setMaterials(data.materials);
+      setMoves(data.moves);
+      setUsers(data.users);
+      setRequests(data.requests);
+      setHistory(data.history);
+      setLoadError("");
+    } catch (error) {
+      setLoadError(error instanceof Error ? error.message : "Could not load data.");
+    }
+    setLoading(false);
+  }
+
+  useEffect(() => { void reload(); }, [role]);
+
+  const nameOf = (id: string | number) => products.find(p => p.id === id)?.name ?? String(id);
+  const productOptions = products.map(p => ({ value: p.id, label: p.name }));
+
+  async function after(error: Promise<string | null>) {
+    const message = await error;
+    if (!message) await reload();
+    return message;
+  }
+
+  const value: Store = {
+    role, loading, loadError, products, stock, raw, sales, production, materials, moves, users, requests, history,
+    nameOf, productOptions, reload,
+    saveEntry: (table, values, id) => after(saveRow(createClient(), table, values, id, role !== "employee")),
+    removeEntry: (table, id) => after(deleteRow(createClient(), table, id)),
+    addUser: values => after(saveUser(createClient(), values)),
+    toggleUser: (id, active) => after(setUserActive(createClient(), id, active)),
+    deleteUser: id => after(removeUser(createClient(), id)),
+    updateProduct: (id, values) => after(saveProduct(createClient(), id, values)),
+    addProduct: values => after(addProduct(createClient(), values)),
+    deleteProduct: id => after(removeProduct(createClient(), id)),
+    requestChange: (table, rowId, kind, reason) => after(createRequest(createClient(), table, rowId, kind, reason)),
+    decideRequest: (id, status) => after(decideRequest(createClient(), id, status)),
+  };
+
+  return <Ctx.Provider value={value}>{children}</Ctx.Provider>;
+}
+
+export const total = (rows: Row[], key: string) => rows.reduce((sum, row) => sum + Number(row[key] || 0), 0);
