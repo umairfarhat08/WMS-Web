@@ -3,6 +3,7 @@ import { createContext, useContext, useEffect, useState } from "react";
 import { createClient } from "@/lib/supabase/client";
 import { addProduct, advanceStockRequest, createRequest, createStockRequest, decideRequest, deleteRow, loadData, removeProduct, removeStockRequest, saveProduct, saveRow, saveUser, setProductActive, setUserActive, removeUser } from "@/lib/db";
 import type { AuditEntry, ChangeRequest, Product, RawBalance, Role, Row, StockRequest, StockRow, Table, User } from "./data";
+import { useI18n } from "./i18n";
 
 type Store = {
   role: Role;
@@ -44,6 +45,7 @@ const Ctx = createContext<Store>(null!);
 export const useStore = () => useContext(Ctx);
 
 export function StoreProvider({ children, role }: { children: React.ReactNode; role: Role }) {
+  const { t } = useI18n();
   const [loading, setLoading] = useState(true);
   const [loadError, setLoadError] = useState("");
   const [products, setProducts] = useState<Product[]>([]);
@@ -84,7 +86,7 @@ export function StoreProvider({ children, role }: { children: React.ReactNode; r
   const nameOf = (id: string | number) => products.find(p => p.id === id)?.name ?? String(id);
   const productChoices = (currentId?: string) => products
     .filter(p => p.active || p.id === currentId)
-    .map(p => ({ value: p.id, label: p.active ? p.name : `${p.name} (hidden)` }));
+    .map(p => ({ value: p.id, label: p.active ? p.name : `${p.name} (${t("hidden")})` }));
   const productOptions = productChoices();
 
   async function after(error: Promise<string | null>) {

@@ -1,9 +1,11 @@
 "use client";
 import Records from "@/components/Records";
-import { materialFields, rawError } from "@/lib/forms";
+import { materialFields, rawError, say } from "@/lib/forms";
+import { useI18n } from "@/lib/i18n";
 
 export default function Materials() {
-  return <Records table="materials" title="Raw Materials received" fields={materialFields} validate={rawError}
-    totals={[{ key: "khamira", label: "Khamira", unit: "kg" }, { key: "plastic", label: "Plastic", unit: "kg" }, { key: "rcarton", label: "R.W Carton", unit: "pcs" }]}
-    columns={[{ key: "date", label: "Date" }, { key: "khamira", label: "Khamira (kg)" }, { key: "plastic", label: "Plastic (kg)" }, { key: "rcarton", label: "R.W Carton (pcs)" }, { key: "by", label: "Entered by" }]} />;
+  const { t } = useI18n();
+  return <Records table="materials" title={t("materialsReceived")} fields={materialFields.map(f => ({ ...f, label: t(f.label) }))} validate={v => say(t, rawError(v))}
+    totals={[{ key: "khamira", label: t("khamira"), unit: t("kg") }, { key: "plastic", label: t("plastic"), unit: t("kg") }, { key: "rcarton", label: t("rwCarton"), unit: t("pcs") }]}
+    columns={[{ key: "date", label: t("date") }, { key: "khamira", label: t("khamiraKg") }, { key: "plastic", label: t("plasticKg") }, { key: "rcarton", label: t("rwCartonPcs") }, { key: "by", label: t("enteredBy") }]} />;
 }

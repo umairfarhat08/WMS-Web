@@ -27,6 +27,12 @@ Factory Manager see only their own; Admin and Employee have no access.
 - Only Super Admin can delete a stock request. Deleting it moves the cartons back to the factory if the store still has them.
 - Admin and Employee have no access.
 
+## Languages
+- Each person can switch the screens between English and Persian. The choice stays on that device.
+- Persian uses a right-to-left layout.
+- Product names, emails, invoice numbers, SKUs, currency codes, and typed notes stay as entered.
+- Stored values such as Paid, Loan, Delivery, Return, roles, and request statuses stay in English in the database and are shown in the chosen language.
+
 ## Roles
 | Role | Dashboard | Pages and actions |
 |---|---|---|
