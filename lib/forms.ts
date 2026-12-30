@@ -1,15 +1,18 @@
-export const wholeNumber = (v: string) => Number.isInteger(Number(v)) && Number(v) > 0 ? null : "Cartons must be a whole number above 0.";
-export const rawError = (v: Record<string, string>) => {
+import type { MessageKey } from "./messages";
+
+export const wholeNumber = (v: string): MessageKey | null => Number.isInteger(Number(v)) && Number(v) > 0 ? null : "cartonsWhole";
+export const rawError = (v: Record<string, string>): MessageKey | null => {
   const n = [v.khamira, v.plastic, v.rcarton].map(x => Number(x || 0));
-  if (n.some(x => Number.isNaN(x) || x < 0)) return "Quantities cannot be negative.";
-  if (!Number.isInteger(n[2])) return "Cartons (pcs) must be a whole number.";
-  return n.every(x => x === 0) ? "Enter at least one quantity." : null;
+  if (n.some(x => Number.isNaN(x) || x < 0)) return "qtyNegative";
+  if (!Number.isInteger(n[2])) return "pcsWhole";
+  return n.every(x => x === 0) ? "enterQty" : null;
 };
-export const materialFields = [
-  { key: "date", label: "Date", type: "date" as const },
-  { key: "khamira", label: "Khamira (kg)", type: "number" as const, optional: true },
-  { key: "plastic", label: "Plastic (kg)", type: "number" as const, optional: true },
-  { key: "rcarton", label: "R.W Carton (pcs)", type: "number" as const, optional: true },
-  { key: "notes", label: "Notes", type: "text" as const, optional: true },
+export const materialFields: { key: string; label: MessageKey; type: "date" | "number" | "text"; optional?: boolean }[] = [
+  { key: "date", label: "date", type: "date" },
+  { key: "khamira", label: "khamiraKg", type: "number", optional: true },
+  { key: "plastic", label: "plasticKg", type: "number", optional: true },
+  { key: "rcarton", label: "rwCartonPcs", type: "number", optional: true },
+  { key: "notes", label: "notes", type: "text", optional: true },
 ];
-export const wholeOpening = (v: string) => Number.isInteger(Number(v)) && Number(v) >= 0 ? null : "Opening stock must be a whole number, 0 or more.";
+export const wholeOpening = (v: string): MessageKey | null => Number.isInteger(Number(v)) && Number(v) >= 0 ? null : "openingWhole";
+export const say = (t: (key: MessageKey) => string, key: MessageKey | null) => key ? t(key) : null;

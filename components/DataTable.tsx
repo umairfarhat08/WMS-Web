@@ -1,5 +1,6 @@
 "use client";
 import { useEffect, useState } from "react";
+import { useI18n } from "@/lib/i18n";
 
 export type Column = { key: string; label: string; format?: (v: string | number, row?: R) => string };
 type R = { id: string } & Record<string, unknown>;
@@ -7,6 +8,7 @@ type R = { id: string } & Record<string, unknown>;
 export default function DataTable<T extends R>({ columns, rows, actions, onRowClick, onShownChange }: {
   columns: Column[]; rows: T[]; actions?: (r: T) => React.ReactNode; onRowClick?: (r: T) => void; onShownChange?: (rows: T[]) => void;
 }) {
+  const { t } = useI18n();
   const [search, setSearch] = useState("");
   const [filters, setFilters] = useState<Record<string, string>>({});
   const [sort, setSort] = useState<{ key: string; dir: 1 | -1 } | null>(null);
@@ -28,9 +30,9 @@ export default function DataTable<T extends R>({ columns, rows, actions, onRowCl
 
   return (
     <div>
-      <input className="field mb-3 max-w-xs" placeholder="Search all columns" value={search} onChange={e => setSearch(e.target.value)} />
+      <input className="field mb-3 max-w-xs" placeholder={t("searchAll")} value={search} onChange={e => setSearch(e.target.value)} />
       <div className="overflow-x-auto rounded-lg border border-slate-200 bg-white">
-        <table className="w-full text-left text-sm">
+        <table className="w-full text-start text-sm">
           <thead className="bg-slate-100">
             <tr>
               {columns.map(c => (
@@ -38,10 +40,10 @@ export default function DataTable<T extends R>({ columns, rows, actions, onRowCl
                   <button className="mb-1 font-semibold whitespace-nowrap" onClick={() => setSort(s => ({ key: c.key, dir: s?.key === c.key && s.dir === 1 ? -1 : 1 }))}>
                     {c.label} {sort?.key === c.key ? (sort.dir === 1 ? "▲" : "▼") : ""}
                   </button>
-                  <input aria-label={`Filter ${c.label}`} className="field !py-1 min-w-24 font-normal" placeholder="Filter" value={filters[c.key] ?? ""} onChange={e => setFilters({ ...filters, [c.key]: e.target.value })} />
+                  <input aria-label={t("filterColumn", { label: c.label })} className="field !py-1 min-w-24 font-normal" placeholder={t("filter")} value={filters[c.key] ?? ""} onChange={e => setFilters({ ...filters, [c.key]: e.target.value })} />
                 </th>
               ))}
-              {actions && <th className="border-b border-slate-200 p-2">Actions</th>}
+              {actions && <th className="border-b border-slate-200 p-2">{t("actions")}</th>}
             </tr>
           </thead>
           <tbody>
@@ -51,7 +53,7 @@ export default function DataTable<T extends R>({ columns, rows, actions, onRowCl
                 {actions && <td className="p-2 whitespace-nowrap" onClick={e => e.stopPropagation()}>{actions(r)}</td>}
               </tr>
             ))}
-            {!shown.length && <tr><td className="p-6 text-center text-slate-500" colSpan={columns.length + 1}>No records found</td></tr>}
+            {!shown.length && <tr><td className="p-6 text-center text-slate-500" colSpan={columns.length + 1}>{t("noRecords")}</td></tr>}
           </tbody>
         </table>
       </div>
