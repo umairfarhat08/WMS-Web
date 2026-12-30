@@ -15,6 +15,7 @@ export const pages: { path: string; label: string; roles: Role[] }[] = [
   { path: "/deliveries", label: "Deliveries & Returns", roles: ["super_admin", "admin", "sale_manager", "factory_manager"] },
   { path: "/materials", label: "Raw Materials", roles: ["super_admin", "admin", "factory_manager"] },
   { path: "/requests", label: "Requests", roles: ["super_admin", "sale_manager", "factory_manager"] },
+  { path: "/stock-requests", label: "Stock requests", roles: ["super_admin", "sale_manager", "factory_manager"] },
   { path: "/users", label: "Users", roles: ["super_admin"] },
 ];
 export const home = (role: Role) => (role === "employee" ? "/entry" : "/");
@@ -47,3 +48,5 @@ export const canUseApprovedEdit = (role: Role, table: Table, row: Row, requests:
   ownsSheetRow(role, table, row) && openRequest(requests, table, row.id, "edit")?.status === "approved";
 export const canFilterDates = (role: Role) => role === "super_admin" || role === "admin";
 export const canSeeSalesMoney = (role: Role) => role === "super_admin" || role === "admin" || role === "sale_manager";
+export const canRequestFactoryStock = (role: Role) => role === "sale_manager";
+export const canAdvanceStockRequest = (role: Role) => role === "super_admin" || role === "factory_manager";

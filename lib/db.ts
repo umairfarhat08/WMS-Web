@@ -1,5 +1,5 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
-import type { AuditEntry, ChangeRequest, Product, RawBalance, Role, Row, StockRow, Table, User } from "./data";
+import type { AuditEntry, ChangeRequest, Product, RawBalance, Role, Row, StockRequest, StockRow, Table, User } from "./data";
 import { requestTable } from "./data";
 import { num, stamp, text } from "./data";
 
@@ -16,6 +16,9 @@ export function explain(error: { message?: string } | null) {
   if (/one_open_request/i.test(message)) return "There is already an open request of this type for that entry.";
   if (/row-level security/i.test(message)) return "You cannot make that change.";
   if (/this product is not available/i.test(message)) return "This product is hidden and cannot be used in a new entry.";
+  if (/only sale manager can request factory stock/i.test(message)) return "Only Sale Manager can request factory stock.";
+  if (/this stock request cannot be changed that way/i.test(message)) return "This stock request cannot be changed that way.";
+  if (/this delivery belongs to a factory stock request/i.test(message)) return "This delivery belongs to a factory stock request. Super Admin can delete the request instead.";
   return message || "Could not save. Try again.";
 }
 
@@ -104,9 +107,10 @@ export async function loadData(supabase: SupabaseClient, role: Role) {
   const seesMoves = role !== "employee";
   const seesUsers = role === "super_admin";
   const seesRequests = role === "super_admin" || role === "sale_manager" || role === "factory_manager";
+  const seesStockRequests = seesRequests;
   const seesHistory = role === "super_admin";
 
-  const [products, stock, raw, sales, production, materials, moves, users, requests, history] = await Promise.all([
+  const [products, stock, raw, sales, production, materials, moves, users, requests, stockRequests, history] = await Promise.all([
     seesProducts ? productsOf(supabase) : Promise.resolve([] as Product[]),
     seesStock ? stockOf(supabase) : Promise.resolve([] as StockRow[]),
     seesRaw ? rawOf(supabase) : Promise.resolve({ khamira: 0, plastic: 0, rcarton: 0 } satisfies RawBalance),
@@ -116,10 +120,11 @@ export async function loadData(supabase: SupabaseClient, role: Role) {
     seesMoves ? rows(supabase, "moves") : Promise.resolve([] as Row[]),
     seesUsers ? usersOf(supabase) : Promise.resolve([] as User[]),
     seesRequests ? requestsOf(supabase) : Promise.resolve([] as ChangeRequest[]),
+    seesStockRequests ? stockRequestsOf(supabase) : Promise.resolve([] as StockRequest[]),
     seesHistory ? historyOf(supabase) : Promise.resolve([] as AuditEntry[]),
   ]);
 
-  return { products, stock, raw, sales, production, materials, moves, users, requests, history };
+  return { products, stock, raw, sales, production, materials, moves, users, requests, stockRequests, history };
 }
 
 async function productsOf(supabase: SupabaseClient): Promise<Product[]> {
@@ -176,6 +181,17 @@ async function requestsOf(supabase: SupabaseClient): Promise<ChangeRequest[]> {
   }));
 }
 
+async function stockRequestsOf(supabase: SupabaseClient): Promise<StockRequest[]> {
+  const data = await pageAll(supabase, "stock_requests", "id,entry_date,product_id,cartons,notes,status,movement_id,requested_by_email,requested_at,acknowledged_by_email,acknowledged_at,sent_by_email,sent_at", "requested_at");
+  return data.map(row => ({
+    id: text(row.id), date: text(row.entry_date), product: text(row.product_id), cartons: num(row.cartons),
+    notes: text(row.notes), status: text(row.status), movementId: text(row.movement_id),
+    by: text(row.requested_by_email), at: stamp(row.requested_at),
+    acknowledgedBy: text(row.acknowledged_by_email), acknowledgedAt: stamp(row.acknowledged_at),
+    sentBy: text(row.sent_by_email), sentAt: stamp(row.sent_at),
+  }));
+}
+
 async function historyOf(supabase: SupabaseClient): Promise<AuditEntry[]> {
   const data = await pageAll(supabase, "audit_log", "id,table_name,row_id,action,old_data,new_data,actor_email,request_id,at", "at");
   return data.map(row => ({
@@ -208,6 +224,29 @@ export async function createRequest(supabase: SupabaseClient, table: Table, rowI
     kind, table_name: requestTable(table), row_id: rowId, reason: reason.trim(),
   });
   return error ? explain(error) : null;
+}
+
+export async function createStockRequest(supabase: SupabaseClient, values: Values) {
+  const { error } = await supabase.from("stock_requests").insert({
+    entry_date: text(values.date),
+    product_id: text(values.product),
+    cartons: num(values.cartons),
+    notes: blank(values.notes),
+  });
+  return error ? explain(error) : null;
+}
+
+export async function advanceStockRequest(supabase: SupabaseClient, id: string, status: "acknowledged" | "sent") {
+  const from = status === "acknowledged" ? "requested" : "acknowledged";
+  const { data, error } = await supabase.from("stock_requests").update({ status }).eq("id", id).eq("status", from).select("id");
+  if (error) return explain(error);
+  return data?.length ? null : "This stock request is no longer waiting for that step.";
+}
+
+export async function removeStockRequest(supabase: SupabaseClient, id: string) {
+  const { error, count } = await supabase.from("stock_requests").delete({ count: "exact" }).eq("id", id);
+  if (error) return explain(error);
+  return count === 0 ? "That request is already gone." : null;
 }
 
 export async function decideRequest(supabase: SupabaseClient, id: string, status: "approved" | "rejected") {

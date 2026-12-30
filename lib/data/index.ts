@@ -14,6 +14,10 @@ export type AuditEntry = {
   by: string; requestId: string; at: string;
 };
 export type User = { id: string; email: string; role: Role; active: boolean };
+export type StockRequest = {
+  id: string; date: string; product: string; cartons: number; notes: string; status: string;
+  movementId: string; by: string; at: string; acknowledgedBy: string; acknowledgedAt: string; sentBy: string; sentAt: string;
+};
 
 export const requestTable = (table: Table) => (table === "moves" ? "movements" : table);
 

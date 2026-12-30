@@ -16,13 +16,24 @@ Stack: Next.js, Supabase (Postgres, Google login, RLS), Vercel.
 Requests page (edit and delete): Super Admin sees and decides all; Sale Manager and
 Factory Manager see only their own; Admin and Employee have no access.
 
+## Factory stock requests
+- Sale Manager can request cartons from factory stock at any time, including before a sale.
+- If factory stock is short, the request is blocked.
+- If factory stock is enough, the cartons move at once: factory stock goes down and store stock goes up.
+- Factory Manager and Super Admin see every stock request. Sale Manager sees only their own.
+- Factory Manager or Super Admin acknowledges the request, then marks it sent when the cartons are ready or on the way.
+- After the request is created, it cannot be rejected.
+- Factory Manager can still record a normal delivery without a request.
+- Only Super Admin can delete a stock request. Deleting it moves the cartons back to the factory if the store still has them.
+- Admin and Employee have no access.
+
 ## Roles
 | Role | Dashboard | Pages and actions |
 |---|---|---|
-| Super Admin | Stock, produced, sold amounts, all loans, raw material | Everything, including users, products and approvals |
+| Super Admin | Stock, produced, sold amounts, all loans, raw material | Everything, including users, products, approvals, and stock requests |
 | Admin | Same as Super Admin | Read-only, with date filters; no user management; cannot see or make requests |
-| Sale Manager | Store, factory, total stock; today's cartons sold, sales amount and loans; all loans | Views Stock; adds Sales and Returns; requests edit or delete |
-| Factory Manager | Produced; raw material | Views Raw Materials; adds Production and Deliveries; requests edit. No sales amounts |
+| Sale Manager | Store, factory, total stock; today's cartons sold, sales amount and loans; all loans | Views Stock; adds Sales and Returns; requests factory stock; requests edit or delete |
+| Factory Manager | Produced; raw material | Views Raw Materials; adds Production and Deliveries; acknowledges and marks stock requests sent; requests edit. No sales amounts |
 | Employee | None | Only records a new raw material entry |
 
 Only Super Admin deletes. Google login is limited to an email allowlist.
@@ -85,6 +96,7 @@ Later changes go in new migration files.
   by = created_by_email, at = created_at. Products use database IDs.
 - Employees cannot read materials: insert without selecting the row back.
 - Edit and delete requests go in `change_requests`.
+- Factory stock requests go in `stock_requests`. Run `migrations/002_factory_stock_requests.sql` once, then `migrations/003_fix_stock_request_delete.sql` once.
 - Enable only Google sign-in. Turn off Email and anonymous sign-ins.
 - Never put the database password, Google client secret or service_role key in
   front-end code or Git.

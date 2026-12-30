@@ -14,7 +14,7 @@ export default function Records({ table, title, columns, fields, validate, initi
   totals?: { key: string; label: string; unit: string }[];
 }) {
   const store = useStore();
-  const { role, loading, saveEntry, removeEntry, requests, requestChange, productChoices } = store;
+  const { role, loading, saveEntry, removeEntry, requests, stockRequests, requestChange, productChoices } = store;
   const [open, setOpen] = useState<Row | "new" | null>(null);
   const [asking, setAsking] = useState<{ row: Row; kind: "edit" | "delete" } | null>(null);
   const [detail, setDetail] = useState<Row | null>(null);
@@ -25,8 +25,9 @@ export default function Records({ table, title, columns, fields, validate, initi
   const text = (r: Row, c: Column) => c.format ? c.format(r[c.key], r) : String(r[c.key] ?? "");
   const source = store[table];
   const showMoney = table === "sales" && canSeeSalesMoney(role);
-  const canEdit = (r: Row) => canEditRow(role, table, r) || canUseApprovedEdit(role, table, r, requests);
-  const hasActions = (r: Row) => canEdit(r) || canRequestEdit(role, table, r, requests) || canRequestDelete(role, table, r, requests)
+  const lockedMove = (r: Row) => table === "moves" && stockRequests.some(request => request.movementId === r.id);
+  const canEdit = (r: Row) => !lockedMove(r) && (canEditRow(role, table, r) || canUseApprovedEdit(role, table, r, requests));
+  const hasActions = (r: Row) => lockedMove(r) || canEdit(r) || canRequestEdit(role, table, r, requests) || canRequestDelete(role, table, r, requests)
     || Boolean(openRequest(requests, table, r.id, "edit") || openRequest(requests, table, r.id, "delete"));
 
   const rows = source
@@ -68,10 +69,11 @@ export default function Records({ table, title, columns, fields, validate, initi
       <p className="mb-2 text-xs text-slate-500">Tap a row to see full details.</p>
       <DataTable columns={columns} rows={rows} onShownChange={showMoney ? onShownChange : undefined} onRowClick={setDetail} actions={rows.some(hasActions) ? r => (
         <div className="flex gap-3">
+          {lockedMove(r) && <span className="text-slate-500">From stock request</span>}
           {canEdit(r) && <button className="text-blue-700" onClick={() => setOpen(r)}>Edit</button>}
-          {role === "super_admin" && canEditRow(role, table, r) && <button className="text-red-600" onClick={() => remove(r)}>Delete</button>}
-          {canRequestEdit(role, table, r, requests) && <button className="text-blue-700" onClick={() => setAsking({ row: r, kind: "edit" })}>Request edit</button>}
-          {canRequestDelete(role, table, r, requests) && <button className="text-red-600" onClick={() => setAsking({ row: r, kind: "delete" })}>Request delete</button>}
+          {role === "super_admin" && canEditRow(role, table, r) && !lockedMove(r) && <button className="text-red-600" onClick={() => remove(r)}>Delete</button>}
+          {!lockedMove(r) && canRequestEdit(role, table, r, requests) && <button className="text-blue-700" onClick={() => setAsking({ row: r, kind: "edit" })}>Request edit</button>}
+          {!lockedMove(r) && canRequestDelete(role, table, r, requests) && <button className="text-red-600" onClick={() => setAsking({ row: r, kind: "delete" })}>Request delete</button>}
           {openRequest(requests, table, r.id, "edit")?.status === "pending" && <span className="text-slate-500">Edit requested</span>}
           {openRequest(requests, table, r.id, "delete")?.status === "pending" && <span className="text-slate-500">Delete requested</span>}
         </div>
